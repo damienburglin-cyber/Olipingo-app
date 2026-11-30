@@ -3,6 +3,9 @@
 The newest version comes first. The release workflow copies the section of the version it
 publishes into the release notes, which the app shows in its update dialog.
 
+## 0.2.4
+Dicter son repas : le micro à côté de « décris-le » ouvre la reconnaissance vocale du téléphone, et ce que tu dis s'écrit dans le champ. L'appli n'a pas besoin de l'accès au micro : c'est l'écran de reconnaissance vocale d'Android qui écoute.
+
 ## 0.2.3
 Une minute de marche compte à partir de 50 pas (au lieu de 60) : une marche lente, vers 2 km/h, est bien comptée.
 

@@ -61,6 +61,9 @@ public class MainActivity extends Activity {
     private static final String RELEASES = "https://api.github.com/repos/damienburglin-cyber/Olipingo-app/releases/latest";
     private static final String ARTIFACT_ORIGINS = "https://*.frame.claudeusercontent.com";
     private static final int PICK_FILE = 7;
+    private static final int DICTATE = 8;
+    private JavaScriptReplyProxy dictPending;
+    private String dictId;
 
     private WebView web;
     /* A "paste" asked while the window has no focus (Android only lets the focused app read the clipboard). */
@@ -217,6 +220,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == DICTATE && dictPending != null) {
+            JavaScriptReplyProxy r = dictPending; String id = dictId;
+            dictPending = null; dictId = null;
+            try {
+                java.util.ArrayList<String> said = res == RESULT_OK && data != null ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
+                JSONObject o = new JSONObject().put("id", id);
+                if (said != null && !said.isEmpty()) o.put("ok", true).put("text", said.get(0));
+                else o.put("ok", false).put("error", "cancelled");
+                r.postMessage(o.toString());
+            } catch (Exception ignored) { }
+            return;
+        }
         if (req != PICK_FILE || pendingFiles == null) return;
         final ValueCallback<Uri[]> cb = pendingFiles;
         pendingFiles = null;
@@ -275,7 +290,8 @@ public class MainActivity extends Activity {
        paste -> {code} (the Foulée code FS1… from the clipboard, or ""); keyboard -> shows the soft keyboard;
        podo {action: status|start|stop|battery} -> {sensor, activity, notif, running, debut, pas, actives, m, now, pending}
        (m = steps per minute since the start, the last item being the minute in progress; now = phone time);
-       walks -> {walks: [{id, debut, fin, m: [steps per minute]}]}; walksAck {ids} forgets the walks the page has saved. */
+       walks -> {walks: [{id, debut, fin, m: [steps per minute]}]}; walksAck {ids} forgets the walks the page has saved;
+       dictate {prompt} -> {text} (Android's speech recognition screen, in French). */
     private void handle(String json, JavaScriptReplyProxy r) {
         String id = "";
         try {
@@ -284,7 +300,7 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("id", id).put("ok", true);
             switch (in.optString("cmd")) {
                 case "hello":
-                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "keyboard", "podo", "walks", "walksAck")));
+                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "keyboard", "podo", "walks", "walksAck", "dictate")));
                     break;
                 case "paste": {
                     /* Only a Foulée session code ever leaves the clipboard; anything else stays private. */
@@ -329,6 +345,20 @@ public class MainActivity extends Activity {
                     JSONArray ids = in.optJSONArray("ids");
                     if (ids != null) PedometerService.ack(this, ids);
                     break;
+                }
+                case "dictate": {
+                    /* Android's own speech recognition screen ("Parlez maintenant"): the recognizer app
+                       listens, so Olipingo needs no microphone permission. Answers {text} once done. */
+                    Intent sp = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, in.optString("prompt", "Dis ce que tu as mangé"));
+                    if (sp.resolveActivity(getPackageManager()) == null) { out.put("ok", false).put("error", "unavailable"); break; }
+                    if (dictPending != null) { try { dictPending.postMessage(new JSONObject().put("id", dictId).put("ok", false).put("error", "superseded").toString()); } catch (Exception ignored) { } }
+                    dictPending = r; dictId = id;
+                    try { startActivityForResult(sp, DICTATE); }
+                    catch (Exception e) { dictPending = null; out.put("ok", false).put("error", "unavailable"); break; }
+                    return;
                 }
                 case "keyboard": {
                     /* The page has focused a text field; Android does not open the keyboard for a focus made by script. */

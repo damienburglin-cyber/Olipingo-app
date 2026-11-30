@@ -59,7 +59,9 @@ ever reaches the page; asked while the window has no focus, it answers once the 
 Android only lets the focused app read the clipboard), `keyboard` (opens the soft keyboard for a field
 the page has just focused), `podo` (`action`: `status`, `start`, `stop`, `battery`; answers the sensor,
 the permissions, and the running walk: `debut`, `pas`, `actives`), `walks` (finished walks waiting for
-the page: `{id, debut, fin, m: [steps per minute]}`), `walksAck` (`ids` the page has saved).
+the page: `{id, debut, fin, m: [steps per minute]}`), `walksAck` (`ids` the page has saved), `dictate` (`prompt`; opens Android's speech recognition screen in French
+and answers `{text}` once the person has spoken, or `{ok: false, error: "cancelled" | "unavailable"}`; the
+recognizer app listens, so Olipingo asks for no microphone permission).
 
 ## Pedometer
 
