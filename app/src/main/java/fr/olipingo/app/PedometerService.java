@@ -116,6 +116,7 @@ public class PedometerService extends Service implements SensorEventListener {
         float v = e.values[0];
         long at = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - e.timestamp) / 1000000L;
         long debut = cur.optLong("debut"), prev = cur.optLong("ct", at);
+        DailySteps.record(this, v, at);                       /* 0.2.5: the day's steps follow the walk too */
         try {
             if (last < 0) { last = v; mark(v, at); return; }   /* steps taken before the start are not counted */
             float d = v < last ? v : v - last;                 /* the counter restarts at 0 after a reboot */

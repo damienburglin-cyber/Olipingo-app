@@ -291,7 +291,10 @@ public class MainActivity extends Activity {
        podo {action: status|start|stop|battery} -> {sensor, activity, notif, running, debut, pas, actives, m, now, pending}
        (m = steps per minute since the start, the last item being the minute in progress; now = phone time);
        walks -> {walks: [{id, debut, fin, m: [steps per minute]}]}; walksAck {ids} forgets the walks the page has saved;
-       dictate {prompt} -> {text} (Android's speech recognition screen, in French). */
+       dictate {prompt} -> {text} (Android's speech recognition screen, in French);
+       pas {action: status|on|off} -> {on, sensor, activity, since, last, now, jours: {"AAAA-MM-JJ": {t, h: [24 hourly steps]}}}
+       (0.2.5, the day's steps without the pedometer: status reads the counter first, about a second;
+       on asks the physical activity permission if needed; off stops the readings and forgets the steps kept). */
     private void handle(String json, JavaScriptReplyProxy r) {
         String id = "";
         try {
@@ -300,7 +303,7 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("id", id).put("ok", true);
             switch (in.optString("cmd")) {
                 case "hello":
-                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "keyboard", "podo", "walks", "walksAck", "dictate")));
+                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "keyboard", "podo", "walks", "walksAck", "dictate", "pas")));
                     break;
                 case "paste": {
                     /* Only a Foulée session code ever leaves the clipboard; anything else stays private. */
@@ -345,6 +348,26 @@ public class MainActivity extends Activity {
                     JSONArray ids = in.optJSONArray("ids");
                     if (ids != null) PedometerService.ack(this, ids);
                     break;
+                }
+                case "pas": {
+                    String a = in.optString("action", "status");
+                    if ("off".equals(a)) { DailySteps.turnOff(this); out.put("pas", DailySteps.status(this)); break; }
+                    if ("on".equals(a)) {
+                        if (!DailySteps.sensor(this)) { out.put("ok", false).put("error", "no_sensor").put("pas", DailySteps.status(this)); break; }
+                        DailySteps.prefs(this).edit().putBoolean("on", true).apply();
+                        if (!DailySteps.allowed(this)) {
+                            if (pasPending != null) { try { pasPending.postMessage(new JSONObject().put("id", pasId).put("ok", false).put("error", "superseded").toString()); } catch (Exception ignored) { } }
+                            pasPending = r; pasId = id;
+                            requestPermissions(new String[] { "android.permission.ACTIVITY_RECOGNITION" }, PAS_PERMS);
+                            return;
+                        }
+                        DailySteps.turnOn(this);
+                    }
+                    final String pid = id;
+                    DailySteps.readNow(this, () -> {
+                        try { r.postMessage(new JSONObject().put("id", pid).put("ok", true).put("pas", DailySteps.status(this)).toString()); } catch (Exception ignored) { }
+                    });
+                    return;
                 }
                 case "dictate": {
                     /* Android's own speech recognition screen ("Parlez maintenant"): the recognizer app
@@ -583,9 +606,30 @@ public class MainActivity extends Activity {
         out.put("pending", PedometerService.pending(this).length());
     }
 
+    /* The day's steps (0.2.5): the page asked to turn them on and Android asked the permission. */
+    private static final int PAS_PERMS = 12;
+    private JavaScriptReplyProxy pasPending;
+    private String pasId;
+
+    private void pasAnswer() {
+        JavaScriptReplyProxy r = pasPending; String id = pasId;
+        pasPending = null; pasId = null;
+        if (r == null) return;
+        boolean ok = DailySteps.allowed(this);
+        if (ok) DailySteps.turnOn(this);
+        DailySteps.readNow(this, () -> {
+            try {
+                JSONObject o = new JSONObject().put("id", id).put("ok", ok).put("pas", DailySteps.status(this));
+                if (!ok) o.put("error", "permission");
+                r.postMessage(o.toString());
+            } catch (Exception ignored) { }
+        });
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == PAS_PERMS) { pasAnswer(); return; }
         if (req != PODO_PERMS || podoPending == null) return;
         JavaScriptReplyProxy r = podoPending; String id = podoId;
         podoPending = null; podoId = null;
@@ -629,6 +673,8 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         web.resumeTimers();
+        /* The day's steps (0.2.5): a reading each time the app comes back, and the readings planned again. */
+        if (DailySteps.on(this)) { DailySteps.schedule(this); DailySteps.readNow(this, null); }
         /* A walk still running but its service gone (the app was closed): restart it, it catches up the steps. */
         if (PedometerService.current(this) != null && podoSensor() && podoMissing().length == 0) {
             try { podoStart(); } catch (Exception ignored) { }

@@ -3,6 +3,9 @@
 The newest version comes first. The release workflow copies the section of the version it
 publishes into the release notes, which the app shows in its update dialog.
 
+## 0.2.5
+Les pas de la journée, sans lancer le podomètre : Olipingo lit le compteur de pas du téléphone une seconde de temps en temps (à l'ouverture, environ toutes les heures quand le téléphone est allumé, et juste avant minuit) et garde la différence heure par heure. Pas de notification, presque rien en batterie. Le total du jour est juste ; la répartition par heure est une estimation quand le téléphone n'a pas été lu pendant longtemps. Si le téléphone redémarre, les pas faits juste avant peuvent être perdus. « Je pars marcher » reste là pour une vraie séance (minutes actives, cadence). Tu peux arrêter le relevé dans les réglages d'Olipingo.
+
 ## 0.2.4
 Dicter son repas : le micro à côté de « décris-le » ouvre la reconnaissance vocale du téléphone, et ce que tu dis s'écrit dans le champ. L'appli n'a pas besoin de l'accès au micro : c'est l'écran de reconnaissance vocale d'Android qui écoute.
 

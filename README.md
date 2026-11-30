@@ -61,10 +61,24 @@ the page has just focused), `podo` (`action`: `status`, `start`, `stop`, `batter
 the permissions, and the running walk: `debut`, `pas`, `actives`), `walks` (finished walks waiting for
 the page: `{id, debut, fin, m: [steps per minute]}`), `walksAck` (`ids` the page has saved), `dictate` (`prompt`; opens Android's speech recognition screen in French
 and answers `{text}` once the person has spoken, or `{ok: false, error: "cancelled" | "unavailable"}`; the
-recognizer app listens, so Olipingo asks for no microphone permission).
+recognizer app listens, so Olipingo asks for no microphone permission), `pas` (`action`: `status`, `on`,
+`off`; the day's steps, see below: answers `{pas: {on, sensor, activity, since, last, now, jours}}`,
+`jours` being `{"AAAA-MM-JJ": {t, h: [24 hourly steps]}}` for the last 14 days).
 
 ## Pedometer
 
 `PedometerService` listens to the phone's step counter while a walk runs, minute by minute (a minute
-with 60 steps or more is active). It keeps the walk in the app's private storage until the artifact has
+with 50 steps or more is active). It keeps the walk in the app's private storage until the artifact has
 written it into the day as a "dehors" session, so nothing is lost if the page is closed.
+
+## The day's steps (0.2.5)
+
+No service and no notification: `DailySteps` reads the step counter for about a second when the app
+opens, about every hour while the phone is awake anyway (inexact alarm that never wakes the phone), once
+between 23:50 and 23:58 (the one waking alarm, so each day's total is right), after a restart, after an
+update, at shutdown, and at each event of a running walk. `StepLog` (plain Java, tested by
+`tools/steplog-test`) keeps only the difference between two readings, spread evenly over the hours in
+between; a restart is seen from the boot time and the counter starting again from 0. On by default once
+the physical activity permission is granted; `pas` `off` stops the readings and forgets what was kept.
+Run the tests with a JDK:
+`javac -d out app/src/main/java/fr/olipingo/app/StepLog.java tools/steplog-test/StepLogTest.java && java -cp out fr.olipingo.app.StepLogTest`.
