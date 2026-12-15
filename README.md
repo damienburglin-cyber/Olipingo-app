@@ -54,9 +54,10 @@ Only pages served as claude.ai artifacts (`https://*.frame.claudeusercontent.com
 Commands: `hello` (app version), `copy` (`text` to the clipboard), `share` (`text` through the
 Android share sheet), `openUrl` (`https` only, opened outside the app), `save` (`name`, `text`: a
 `.json` backup written to the phone's Downloads, Android 10+, no storage permission), `paste` (answers
-`{code}`: the Foulée session code `FS1…` found in the clipboard, or `""`; nothing else from the clipboard
-ever reaches the page; asked while the window has no focus, it answers once the app gets focus, since
-Android only lets the focused app read the clipboard), `keyboard` (opens the soft keyboard for a field
+`{code, kind}`: the Foulée session code `FS1…` or, since 0.3.0, the Bouclette walk code `BS1…` found in the
+clipboard, or `""`; `kind` is `foulee`, `bouclette` or `""`; nothing else from the clipboard ever reaches the page; asked while the window has no focus, it answers once the app gets focus, since
+Android only lets the focused app read the clipboard), `inbox` (0.3.0: answers `{code, kind}`, the code received by a link `olipingo://open/<name>?c=BS1…`
+(or `FS1…`), given once then forgotten, or `""`; only a whole code of at most 4,000 characters is kept), `keyboard` (opens the soft keyboard for a field
 the page has just focused), `podo` (`action`: `status`, `start`, `stop`, `battery`; answers the sensor,
 the permissions, and the running walk: `debut`, `pas`, `actives`), `walks` (finished walks waiting for
 the page: `{id, debut, fin, m: [steps per minute]}`), `walksAck` (`ids` the page has saved), `dictate` (`prompt`; opens Android's speech recognition screen in French

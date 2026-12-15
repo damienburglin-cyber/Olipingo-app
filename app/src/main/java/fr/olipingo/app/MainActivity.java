@@ -69,7 +69,8 @@ public class MainActivity extends Activity {
     /* A "paste" asked while the window has no focus (Android only lets the focused app read the clipboard). */
     private JavaScriptReplyProxy pastePending;
     private String pasteId;
-    private static final java.util.regex.Pattern FOULEE_CODE = java.util.regex.Pattern.compile("FS1[zj]\\.[A-Za-z0-9_-]{8,}");
+    /* A code received in a link (olipingo://open/…?c=BS1…, 0.3.0), until the page takes it ("inbox"). */
+    private final ImportCodes.Inbox inbox = new ImportCodes.Inbox();
     private ValueCallback<Uri[]> pendingFiles;
     private Uri pendingPhoto;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -95,6 +96,7 @@ public class MainActivity extends Activity {
                 (view, message, origin, isMainFrame, reply) -> ui.post(() -> handle(message.getData(), reply)));
         }
         String deep = deepLink(getIntent());
+        keepCode(getIntent());
         if (deep != null) web.loadUrl(deep);
         else if (state != null) web.restoreState(state);
         else web.loadUrl(HOME);
@@ -111,10 +113,20 @@ public class MainActivity extends Activity {
         return HOME + (f != null && f.matches("[A-Za-z0-9-]{1,40}") ? "#" + f : "");
     }
 
+    /* olipingo://open/seance-bouclette?c=BS1j.… : the code goes to the inbox (never into the page's URL,
+       which claude.ai would not pass on anyway). Only a whole FS1/BS1 code is kept. */
+    private void keepCode(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
+        Uri u = i.getData();
+        if (!"olipingo".equals(u.getScheme())) return;
+        try { inbox.put(ImportCodes.fromLink(u.getQueryParameter("c"))); } catch (Exception ignored) { }
+    }
+
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
+        keepCode(i);
         String deep = deepLink(i);
         if (deep != null) web.loadUrl(deep);
     }
@@ -287,7 +299,9 @@ public class MainActivity extends Activity {
        The page posts {"id","cmd",...}; the app answers {"id","ok",...}.
        hello -> {version}; copy {text}; share {text,title}; openUrl {url} (https only);
        save {name, text} -> writes a .json backup to the phone's Downloads (Android 10+), answers {name};
-       paste -> {code} (the Foulée code FS1… from the clipboard, or ""); keyboard -> shows the soft keyboard;
+       paste -> {code, kind} (the Foulée code FS1… or, since 0.3.0, the Bouclette code BS1… from the clipboard, or "";
+       kind = foulee | bouclette | ""); inbox -> {code, kind} (0.3.0: the code received by olipingo://open/…?c=, given once
+       then forgotten, or ""); keyboard -> shows the soft keyboard;
        podo {action: status|start|stop|battery} -> {sensor, activity, notif, running, debut, pas, actives, m, now, pending}
        (m = steps per minute since the start, the last item being the minute in progress; now = phone time);
        walks -> {walks: [{id, debut, fin, m: [steps per minute]}]}; walksAck {ids} forgets the walks the page has saved;
@@ -303,16 +317,22 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("id", id).put("ok", true);
             switch (in.optString("cmd")) {
                 case "hello":
-                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "keyboard", "podo", "walks", "walksAck", "dictate", "pas")));
+                    out.put("app", "olipingo").put("version", VERSION).put("commands", new JSONArray(Arrays.asList("hello", "copy", "share", "openUrl", "save", "paste", "inbox", "keyboard", "podo", "walks", "walksAck", "dictate", "pas")));
                     break;
                 case "paste": {
-                    /* Only a Foulée session code ever leaves the clipboard; anything else stays private. */
+                    /* Only a Foulée or Bouclette session code ever leaves the clipboard; anything else stays private. */
                     if (!hasWindowFocus()) {
                         if (pastePending != null) { try { pastePending.postMessage(new JSONObject().put("id", pasteId).put("ok", false).put("error", "superseded").toString()); } catch (Exception ignored) { } }
                         pastePending = r; pasteId = id;
                         return;
                     }
-                    out.put("code", fouleeCode());
+                    String c = importCode();
+                    out.put("code", c).put("kind", ImportCodes.kind(c));
+                    break;
+                }
+                case "inbox": {
+                    String c = inbox.take();
+                    out.put("code", c).put("kind", ImportCodes.kind(c));
                     break;
                 }
                 case "podo": {
@@ -644,15 +664,14 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    /* The Foulée code in the clipboard, or "" (no code, empty clipboard, or reading refused). */
-    private String fouleeCode() {
+    /* The Foulée or Bouclette code in the clipboard, or "" (no code, empty clipboard, or reading refused). */
+    private String importCode() {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null || cm.getPrimaryClip().getItemCount() == 0) return "";
             CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
             if (t == null) return "";
-            java.util.regex.Matcher m = FOULEE_CODE.matcher(t.toString().replaceAll("\\s+", ""));
-            return m.find() ? m.group() : "";
+            return ImportCodes.find(t);
         } catch (Exception e) { return ""; }
     }
 
@@ -663,7 +682,7 @@ public class MainActivity extends Activity {
             JavaScriptReplyProxy r = pastePending; String id = pasteId;
             pastePending = null; pasteId = null;
             ui.postDelayed(() -> {
-                try { r.postMessage(new JSONObject().put("id", id).put("ok", true).put("code", fouleeCode()).toString()); } catch (Exception ignored) { }
+                try { String c = importCode(); r.postMessage(new JSONObject().put("id", id).put("ok", true).put("code", c).put("kind", ImportCodes.kind(c)).toString()); } catch (Exception ignored) { }
             }, 150);
         }
     }

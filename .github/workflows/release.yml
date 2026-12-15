@@ -17,6 +17,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Plain-JDK tests (no Android needed)
+        run: |
+          javac -d "$RUNNER_TEMP/t" app/src/main/java/fr/olipingo/app/StepLog.java tools/steplog-test/StepLogTest.java
+          java -cp "$RUNNER_TEMP/t" fr.olipingo.app.StepLogTest
+          javac -d "$RUNNER_TEMP/t" app/src/main/java/fr/olipingo/app/ImportCodes.java tools/importcodes-test/ImportCodesTest.java
+          java -cp "$RUNNER_TEMP/t" fr.olipingo.app.ImportCodesTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
