@@ -33,7 +33,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Foulée opens the app with olipingo://open/seance-foulee (Chrome falls back to the artifact). -->
+            <!-- Foulée opens the app with olipingo://open/seance-foulee, Bouclette with olipingo://open/seance-bouclette?c=BS1… (Chrome falls back to the artifact). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
